@@ -1,4 +1,13 @@
 {
+    "15.3.1750.25": {
+        "Name": "Exchange Server SE CU1 Nov26SU",
+        "ReleaseDate": "2026-11-10",
+        "SecurityRelease": true,
+        "UpdateType": "Security Update",
+        "KB": "KB5133453",
+        "SupportStatus": "Current",
+        "Description": "November 2026 Security Update"
+    },
     "15.3.1750.24": {
         "Name": "Exchange Server SE CU1 Oct26SU",
         "ReleaseDate": "2026-10-13",

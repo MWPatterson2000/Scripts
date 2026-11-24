@@ -814,7 +814,7 @@ function Get-ExchangeReleaseVersion {
             # Support Lifecycle Summary
             Write-Host "`n`nSupport Lifecycle Summary" -ForegroundColor Magenta
             Write-Host '=========================' -ForegroundColor Magenta
-            Write-Host 'Exchange SE: Subscription Based - Always Current (Latest: Oct26SU - 15.3.1750.24)'
+            Write-Host 'Exchange SE: Subscription Based - Always Current (Latest: Nov26SU - 15.3.1750.25)'
             Write-Host 'Exchange 2019: End of Support October 14, 2025 (Latest: Oct26SU - 15.2.1258.43)'
             Write-Host 'Exchange 2016: End of Support October 14, 2025 (Latest: Oct26SU - 15.1.2507.54)'
             Write-Host 'Exchange 2013: End of Support April 11, 2023'

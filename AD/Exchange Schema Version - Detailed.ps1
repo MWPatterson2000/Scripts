@@ -12,7 +12,7 @@ function Get-ExchangeVersion {
 
     # Create version mapping hashtables
     $SchemaVersions = @{
-        # Exchange Server SE (Subscription Edition) - Latest: Oct26SU (15.3.1750.24)
+        # Exchange Server SE (Subscription Edition) - Latest: Nov26SU (15.3.1750.25)
         15342 = 'Exchange Server SE CU1'
         15341 = 'Exchange Server SE RTM'
         
@@ -62,7 +62,7 @@ function Get-ExchangeVersion {
     }
 
     $DomainVersions = @{
-        # Exchange Server SE - Latest: Oct26SU (15.3.1750.24)
+        # Exchange Server SE - Latest: Nov26SU (15.3.1750.25)
         13242 = 'Exchange Server SE CU1 or later'
         13241 = 'Exchange Server SE RTM'
         
