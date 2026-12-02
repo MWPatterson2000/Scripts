@@ -8,7 +8,7 @@ Forestinfo.ps1
     1.1 Added Change Schema Info
     1.2 Added Sort for Output
     1.3 Added Count for Domain Admins, Cleanup
-    1.4 Added Funcional Level & Modes, Fixed issues with null in OS Version
+    1.4 Added Functional Level & Modes, Fixed issues with null in OS Version
 
 #>
 
@@ -48,7 +48,7 @@ $FSMOSchema = $ForestInfo.SchemaMaster
 $ADRecBinSupport = 'feature not supported'
 #---------------------------------------------------------------------------------------------------------------------------------------------------
 # AD RecycleBin
-if ($ffl -like 'Windows2008R2Forest' -or $ffl -like 'Windows2012Forest' -or $ffl -like 'Windows2012R2Forest' -or $ffl -like 'Windows2016Forest' -or $ffl -like 'Windows2019Forest' -or $ffl -like 'Windows2022Forest' -or $ffl -like 'Windows2025Forest') {
+if ($forestFunctionality -ge 4) {
     $ADRecBin = (Get-ADOptionalFeature -Server $forest -Identity 766ddcd8-acd0-445e-f3b9-a7f9b6744f2a).EnabledScopes | Measure-Object
     if ($ADRecBin.Count -ne 0 ) {
         $ADRecBinSupport = 'Enabled'
@@ -83,8 +83,18 @@ switch ($SchemaVersion.objectVersion) {
     72 { $Sc_os_name = 'Windows Server Technical Preview' }
     87 { $Sc_os_name = 'Windows Server 2016' }
     88 { $Sc_os_name = 'Windows Server 2019/2022' }
-    90 { $Sc_os_name = 'Windows Server 2025' }
-    default { $Sc_os_name = 'Unknow' + '-' + $SchemaVersion.objectVersion }
+    89 { $Sc_os_name = 'Windows Server 2025 (schema update 89)' }
+    90 { $Sc_os_name = 'Windows Server 2025 (schema update 90)' }
+    91 { $Sc_os_name = 'Windows Server 2025 (schema update 91)' }
+    93 { $Sc_os_name = 'Windows Server 2028' }
+    default {
+        if ($SchemaVersion.objectVersion -gt 93) {
+            $Sc_os_name = 'Newer Windows Server schema'
+        }
+        else {
+            $Sc_os_name = 'Unknown' + '-' + $SchemaVersion.objectVersion
+        }
+    }
 }
 #---------------------------------------------------------------------------------------------------------------------------------------------------
 #Write-Host "Processing Forest Admin Group Information: $domainname" -ForegroundColor Green
@@ -110,13 +120,36 @@ $ConfigurationPart = ($ForestInfo.PartitionsContainer -Replace 'CN=Partitions,',
 #---------------------------------------------------------------------------------------------------------------------------------------------------
 #Write-Host "Processing Forest Exchange Information: $domainname" -ForegroundColor Green
 # Get Exchange Information
-If (Test-Path "AD:$SchemaPathExchange") {
-    $SchemaVersionExchange = Get-ADObject "CN=ms-Exch-Schema-Version-Pt,$((Get-ADRootDSE).schemaNamingContext)" -Property * | Select-Object rangeUpper
-} 
-Else {
-    $SchemaVersionExchange.rangeUpper = 0
+$exchangeRootDse = Get-ADRootDSE -Server $forest
+$SchemaVersionExchange = Get-ADObject -Server $forest `
+    -SearchBase $exchangeRootDse.schemaNamingContext -SearchScope OneLevel `
+    -LDAPFilter '(cn=ms-Exch-Schema-Version-Pt)' -Properties rangeUpper `
+    -ErrorAction Stop | Select-Object -First 1
+$exchangeSchemaRangeUpper = 0
+$exchangeDefaultObjectVersion = 'N/A'
+$exchangeConfigurationObjectVersion = 'N/A'
+
+if ($null -ne $SchemaVersionExchange) {
+    $exchangeSchemaRangeUpper = $SchemaVersionExchange.rangeUpper
+    $forestRootDomainDn = (Get-ADDomain -Server $forest).DistinguishedName
+    $exchangeDefaultObject = Get-ADObject -Server $forest `
+        -SearchBase $forestRootDomainDn -SearchScope OneLevel `
+        -LDAPFilter '(cn=Microsoft Exchange System Objects)' `
+        -Properties objectVersion -ErrorAction Stop | Select-Object -First 1
+    if ($null -ne $exchangeDefaultObject) {
+        $exchangeDefaultObjectVersion = $exchangeDefaultObject.objectVersion
+    }
+
+    $exchangeServicesDn = "CN=Microsoft Exchange,CN=Services,$configPartition"
+    $exchangeOrganization = Get-ADObject -Server $forest -SearchBase $exchangeServicesDn `
+        -SearchScope OneLevel -LDAPFilter '(objectClass=msExchOrganizationContainer)' `
+        -Properties objectVersion -ErrorAction Stop | Select-Object -First 1
+    if ($null -ne $exchangeOrganization) {
+        $exchangeConfigurationObjectVersion = $exchangeOrganization.objectVersion
+    }
 }
-switch ($SchemaVersionExchange.rangeUpper) {
+
+switch ($exchangeSchemaRangeUpper) {
     0 { $Sc_ex_name = 'No Exchange' }
     # Exchange 2000
     4397 { $Sc_ex_name = 'Exchange Server 2000 RTM' }
@@ -157,8 +190,8 @@ switch ($SchemaVersionExchange.rangeUpper) {
     17000 { $Sc_ex_name = 'Exchange 2019 RTM/CU1' }
     17001 { $Sc_ex_name = 'Exchange 2019 CU2-CU7' }
     17002 { $Sc_ex_name = 'Exchange 2019 CU8-CU9' }
-    17003 { $Sc_ex_name = 'Exchange 2019 CU10-CU15/Exchange SE RTM' }
-    default { $Sc_ex_name = 'Unknown Exchange' }
+    17003 { $Sc_ex_name = 'Exchange 2019 CU10-CU15 or Exchange Server SE RTM (shared schema version)' }
+    default { $Sc_ex_name = 'Unknown Exchange schema version' }
 }
 
 #Write-Host $SchemaVersionExchange.rangeUpper
@@ -172,7 +205,9 @@ $props = @{'AD RecycleBin'               = $ADRecBinSupport
     'Active Directory Domain Mode'       = $domainFunctionality
     #'Schema Version'=$Sc_os_name +"-"+$SchemaVersion.objectversion
     'Schema Version'                     = $Sc_os_name + ' : ' + $SchemaVersion.objectversion
-    'Exchange Schema Version'            = $Sc_ex_name + ' : ' + $SchemaVersionExchange.rangeUpper
+    'Exchange Schema Version'            = $Sc_ex_name + ' : ' + $exchangeSchemaRangeUpper
+    'Exchange Default Object Version'    = $exchangeDefaultObjectVersion
+    'Exchange Configuration Object Version' = $exchangeConfigurationObjectVersion
     #'Exchange Schema Version'=$SchemaVersionExchange.rangeUpper
     #'Exchange Version'=$Sc_ex_name
     'DomainNaming Master'                = $FSMODomainNaming
